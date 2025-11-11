@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>Cuenta de Cobro - Sistema Móvil</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            touch-action: pan-y;
+        }
+
+        /* Loading Animation */
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255, 255, 255, 0.95);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+
+        .loading-overlay.active {
+            display: flex;
+        }
+
+        @keyframes honeycomb {
+            0%, 20%, 80%, 100% {
+                opacity: 0;
+                transform: scale(0);
+            }
+            30%, 70% {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .honeycomb {
+            height: 24px;
+            position: relative;
+            width: 24px;
+        }
+
+        .honeycomb div {
+            animation: honeycomb 2.1s infinite backwards;
+            background: #333;
+            height: 12px;
+            margin-top: 6px;
+            position: absolute;
+            width: 24px;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+        }
+
+        .honeycomb div:after, .honeycomb div:before {
+            content: '';
+            border-left: 12px solid transparent;
+            border-right: 12px solid transparent;
+            position: absolute;
+            left: 0;
+            right: 0;
+        }
+
+        .honeycomb div:after {
+            top: -6px;
+            border-bottom: 6px solid #333;
+        }
+
+        .honeycomb div:before {
+            bottom: -6px;
+            border-top: 6px solid #333;
+        }
+
+        .honeycomb div:nth-child(1) { animation-delay: 0s; left: -28px; top: 0; }
+        .honeycomb div:nth-child(2) { animation-delay: 0.1s; left: -14px; top: 22px; }
+        .honeycomb div:nth-child(3) { animation-delay: 0.2s; left: 14px; top: 22px; }
+        .honeycomb div:nth-child(4) { animation-delay: 0.3s; left: 28px; top: 0; }
+        .honeycomb div:nth-child(5) { animation-delay: 0.4s; left: 14px; top: -22px; }
+        .honeycomb div:nth-child(6) { animation-delay: 0.5s; left: -14px; top: -22px; }
+        .honeycomb div:nth-child(7) { animation-delay: 0.6s; left: 0; top: 0; }
+
+        /* Header */
+        .app-header {
+            background: white;
+            padding: 15px 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .app-title {
+            font-size: 20px;
+            font-weight: bold;
+            color: #667eea;
+            text-align: center;
+        }
+
+        /* Editor Container */
+        .editor-container {
+            padding: 20px;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .input-group {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .input-label {
+            font-size: 13px;
+            font-weight: 600;
+            color: #4a5568;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        .input-field {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .input-field:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        textarea.input-field {
+            min-height: 80px;
+            resize: vertical;
+            font-family: inherit;
+        }
+
+        .image-upload {
+            border: 2px dashed #cbd5e0;
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .image-upload:hover {
+            border-color: #667eea;
+            background: #f7fafc;
+        }
+
+        .image-upload img {
+            max-width: 100%;
+            max-height: 100px;
+            margin-top: 10px;
+        }
+
+        .upload-text {
+            color: #718096;
+            font-size: 13px;
+        }
+
+        /* Items Table */
+        .items-section {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .item-row {
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 10px;
+            position: relative;
+        }
+
+        .item-row input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            margin-bottom: 8px;
+            font-size: 13px;
+        }
+
+        .item-row-inline {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .btn-remove {
+            background: #fc8181;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+            margin-top: 5px;
+        }
+
+        .btn-add {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 10px;
+        }
+
+        /* Preview Button */
+        .preview-btn {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 16px 24px;
+            border-radius: 50px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+            z-index: 50;
+        }
+
+        /* Preview Modal */
+        .preview-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: white;
+            z-index: 1000;
+            display: none;
+            flex-direction: column;
+        }
+
+        .preview-modal.active {
+            display: flex;
+        }
+
+        .preview-header {
+            background: #667eea;
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .btn-close {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            font-size: 24px;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        .btn-download {
+            background: #48bb78;
+            border: none;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .preview-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        /* Invoice Preview */
+        .invoice-preview {
+            background: white;
+            max-width: 800px;
+            margin: 0 auto;
+            border: 2px solid #000;
+            font-size: 11px;
+        }
+
+        .invoice-header {
+            display: grid;
+            grid-template-columns: 150px 1fr 200px;
+            border-bottom: 2px solid #000;
+        }
+
+        .logo-box {
+            border-right: 2px solid #000;
+            padding: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .logo-box img {
+            max-width: 100%;
+            max-height: 80px;
+        }
+
+        .title-box {
+            border-right: 2px solid #000;
+            padding: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 14px;
+        }
+
+        .info-box {
+            padding: 10px;
+        }
+
+        .info-line {
+            display: flex;
+            justify-content: space-between;
+            margin: 3px 0;
+            font-size: 10px;
+        }
+
+        .client-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            border-bottom: 2px solid #000;
+        }
+
+        .client-field {
+            padding: 8px 10px;
+            border-bottom: 1px solid #000;
+            font-size: 10px;
+        }
+
+        .client-field:nth-child(odd) {
+            border-right: 2px solid #000;
+        }
+
+        .client-field.full {
+            grid-column: 1 / -1;
+            border-right: none;
+        }
+
+        .client-field:last-child,
+        .client-field:nth-last-child(2) {
+            border-bottom: none;
+        }
+
+        .concept-box {
+            padding: 10px;
+            border-bottom: 2px solid #000;
+            font-size: 10px;
+        }
+
+        .invoice-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .invoice-table th {
+            background: #e0e0e0;
+            padding: 8px 5px;
+            border: 1px solid #000;
+            font-size: 10px;
+            font-weight: bold;
+        }
+
+        .invoice-table td {
+            padding: 6px 5px;
+            border: 1px solid #000;
+            font-size: 10px;
+        }
+
+        .invoice-table .text-right {
+            text-align: right;
+        }
+
+        .invoice-table .text-center {
+            text-align: center;
+        }
+
+        .footer-grid {
+            display: grid;
+            grid-template-columns: 1fr 300px;
+            border-top: 2px solid #000;
+        }
+
+        .notes-box {
+            padding: 15px;
+            border-right: 2px solid #000;
+            font-size: 9px;
+            line-height: 1.5;
+        }
+
+        .totals-box {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .total-line {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 10px;
+            border-bottom: 1px solid #000;
+            font-size: 10px;
+        }
+
+        .total-line.highlight {
+            background: #e0e0e0;
+            font-weight: bold;
+        }
+
+        .total-line.saldo {
+            background: #ffff00;
+            font-weight: bold;
+            border-bottom: none;
+        }
+
+        .signature-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            border-top: 2px solid #000;
+        }
+
+        .signature-box {
+            padding: 30px 10px 10px;
+            text-align: center;
+            font-size: 9px;
+            font-weight: bold;
+        }
+
+        .signature-box:first-child {
+            border-right: 2px solid #000;
+        }
+
+        .signature-img {
+            max-width: 100px;
+            max-height: 50px;
+            margin-bottom: 10px;
+        }
+
+        @media (max-width: 768px) {
+            .invoice-header {
+                grid-template-columns: 1fr;
+            }
+
+            .logo-box, .title-box {
+                border-right: none;
+                border-bottom: 2px solid #000;
+            }
+
+            .footer-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .notes-box {
+                border-right: none;
+                border-bottom: 2px solid #000;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="honeycomb">
+            <div></div>
+            <div></div>
+            <div></div>
+            <div></div>
+            <div></div>
+            <div></div>
+            <div></div>
+        </div>
+    </div>
+
+    <!-- App Header -->
+    <div class="app-header">
+        <div class="app-title">📄 Cuenta de Cobro</div>
+    </div>
+
+    <!-- Editor Container -->
+    <div class="editor-container">
+        <!-- Logo Upload -->
+        <div class="input-group">
+            <label class="input-label">Logo de la Empresa</label>
+            <label for="logoUpload" class="image-upload">
+                <div class="upload-text">📷 Toca para subir logo</div>
+                <img id="logoPreview" style="display:none;">
+            </label>
+            <input type="file" id="logoUpload" accept="image/*" style="display:none;">
+        </div>
+
+        <!-- Información Básica -->
+        <div class="input-group">
+            <label class="input-label">Número de Cuenta</label>
+            <input type="text" class="input-field" id="invoiceNumber" placeholder="Ej: 000781">
+        </div>
+
+        <div class="input-group">
+            <label class="input-label">Fecha</label>
+            <input type="date" class="input-field" id="invoiceDate">
+        </div>
+
+        <div class="input-group">
+            <label class="input-label">Correo Electrónico</label>
+            <input type="email" class="input-field" id="email" placeholder="correo@ejemplo.com">
+        </div>
+
+        <div class="input-group">
+            <label class="input-label">Fecha del Evento</label>
+            <input type="text" class="input-field" id="eventDate" placeholder="31 de Noviembre">
+        </div>
+
+        <div class="input-group">
+            <label class="input-label">Ciudad</label>
+            <input type="text" class="input-field" id="city" placeholder="Barranquilla">
+        </div>
+
+        <!-- Cliente -->
+        <div class="input-group">
+            <label class="input-label">NIT del Cliente</label>
+            <input type="text" class="input-field" id="clientNit" placeholder="890.101.692-1">
+        </div>
+
+        <div class="input-group">
+            <label class="input-label">Celular del Cliente</label>
+            <input type="tel" class="input-field" id="clientPhone" placeholder="3183821298">
+        </div>
+
+        <div class="input-group">
+            <label class="input-label">Dirección del Cliente</label>
+            <input type="text" class="input-field" id="clientAddress" placeholder="Sagrado Corazon">
+        </div>
+
+        <div class="input-group">
+            <label class="input-label">Concepto</label>
+            <textarea class="input-field" id="concept" placeholder="Describe el concepto del servicio..."></textarea>
+        </div>
+
+        <!-- Items -->
+        <div class="items-section">
+            <label class="input-label">Items del Servicio</label>
+            <div id="itemsContainer"></div>
+            <button class="btn-add" onclick="addItem()">➕ Agregar Item</button>
+        </div>
+
+        <!-- Totales -->
+        <div class="input-group">
+            <label class="input-label">Subtotal</label>
+            <input type="number" class="input-field" id="subtotal" placeholder="635000">
+        </div>
+
+        <div class="input-group">
+            <label class="input-label">Transporte</label>
+            <input type="number" class="input-field" id="transport" placeholder="0">
+        </div>
+
+        <div class="input-group">
+            <label class="input-label">Recargo</label>
+            <input type="number" class="input-field" id="surcharge" placeholder="0">
+        </div>
+
+        <div class="input-group">
+            <label class="input-label">Abono</label>
+            <input type="number" class="input-field" id="advance" placeholder="0">
+        </div>
+
+        <!-- Información Bancaria -->
+        <div class="input-group">
+            <label class="input-label">Cuenta de Ahorros</label>
+            <input type="text" class="input-field" id="bankAccount" placeholder="76743304868 BANCOLOMBIA">
+        </div>
+
+        <div class="input-group">
+            <label class="input-label">Cédula</label>
+            <input type="text" class="input-field" id="idNumber" placeholder="1048284847">
+        </div>
+
+        <div class="input-group">
+            <label class="input-label">Nombre Completo</label>
+            <input type="text" class="input-field" id="fullName" placeholder="LIZETH SERNA MORENO">
+        </div>
+
+        <!-- Firma Upload -->
+        <div class="input-group">
+            <label class="input-label">Firma (Opcional)</label>
+            <label for="signatureUpload" class="image-upload">
+                <div class="upload-text">✍️ Toca para subir firma</div>
+                <img id="signaturePreview" style="display:none;">
+            </label>
+            <input type="file" id="signatureUpload" accept="image/*" style="display:none;">
+        </div>
+
+        <div style="height: 100px;"></div>
+    </div>
+
+    <!-- Preview Button -->
+    <button class="preview-btn" onclick="openPreview()">👁️ Vista Previa</button>
+
+    <!-- Preview Modal -->
+    <div class="preview-modal" id="previewModal">
+        <div class="preview-header">
+            <button class="btn-close" onclick="closePreview()">✕</button>
+            <h3>Vista Previa</h3>
+            <button class="btn-download" onclick="downloadPDF()">⬇️ PDF</button>
+        </div>
+        <div class="preview-content">
+            <div class="invoice-preview" id="invoicePreview">
+                <!-- Invoice content will be generated here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let items = [];
+
+        // Set today's date
+        document.getElementById('invoiceDate').valueAsDate = new Date();
+
+        // Image uploads
+        document.getElementById('logoUpload').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('logoPreview').src = e.target.result;
+                    document.getElementById('logoPreview').style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        document.getElementById('signatureUpload').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('signaturePreview').src = e.target.result;
+                    document.getElementById('signaturePreview').style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        function addItem() {
+            const id = Date.now();
+            items.push({ id, description: '', price: '', quantity: '', discount: '' });
+            renderItems();
+        }
+
+        function removeItem(id) {
+            items = items.filter(item => item.id !== id);
+            renderItems();
+        }
+
+        function renderItems() {
+            const container = document.getElementById('itemsContainer');
+            container.innerHTML = items.map((item, index) => `
+                <div class="item-row">
+                    <input type="text" placeholder="Descripción del item" value="${item.description}" 
+                           oninput="updateItem(${item.id}, 'description', this.value)">
+                    <div class="item-row-inline">
+                        <input type="number" placeholder="Precio" value="${item.price}" 
+                               oninput="updateItem(${item.id}, 'price', this.value)">
+                        <input type="number" placeholder="Cantidad" value="${item.quantity}" 
+                               oninput="updateItem(${item.id}, 'quantity', this.value)">
+                    </div>
+                    <input type="number" placeholder="Descuento" value="${item.discount}" 
+                           oninput="updateItem(${item.id}, 'discount', this.value)">
+                    <button class="btn-remove" onclick="removeItem(${item.id})">🗑️ Eliminar</button>
+                </div>
+            `).join('');
+        }
+
+        function updateItem(id, field, value) {
+            const item = items.find(i => i.id === id);
+            if (item) item[field] = value;
+        }
+
+        function formatCurrency(value) {
+            return new Intl.NumberFormat('es-CO', {
+                style: 'currency',
+                currency: 'COP',
+                minimumFractionDigits: 0
+            }).format(value || 0);
+        }
+
+        function calculateTotal() {
+            const subtotal = parseFloat(document.getElementById('subtotal').value) || 0;
+            const transport = parseFloat(document.getElementById('transport').value) || 0;
+            const surcharge = parseFloat(document.getElementById('surcharge').value) || 0;
+            const advance = parseFloat(document.getElementById('advance').value) || 0;
+            const total = subtotal + transport + surcharge;
+            const balance = total - advance;
+            return { subtotal, transport, surcharge, total, advance, balance };
+        }
+
+        function openPreview() {
+            generatePreview();
+            document.getElementById('previewModal').classList.add('active');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closePreview() {
+            document.getElementById('previewModal').classList.remove('active');
+            document.body.style.overflow = 'auto';
+        }
+
+        function generatePreview() {
+            const logoSrc = document.getElementById('logoPreview').src;
+            const signatureSrc = document.getElementById('signaturePreview').src;
+            const totals = calculateTotal();
+
+            const itemsHTML = items.map(item => {
+                const price = parseFloat(item.price) || 0;
+                const quantity = parseFloat(item.quantity) || 0;
+                const discount = parseFloat(item.discount) || 0;
+                const total = (price * quantity) - discount;
+                return `
+                    <tr>
+                        <td>${item.description}</td>
+                        <td class="text-right">${formatCurrency(price)}</td>
+                        <td class="text-center">${quantity}</td>
+                        <td class="text-right">${formatCurrency(discount)}</td>
+                        <td class="text-right">${formatCurrency(total)}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            const emptyRows = Math.max(0, 8 - items.length);
+            const emptyRowsHTML = Array(emptyRows).fill('<tr><td></td><td></td><td></td><td></td><td></td></tr>').join('');
+
+            document.getElementById('invoicePreview').innerHTML = `
+                <div class="invoice-header">
+                    <div class="logo-box">
+                        ${logoSrc ? `<img src="${logoSrc}" alt="Logo">` : '<div style="color:#999;font-size:10px;">LOGO</div>'}
+                    </div>
+                    <div class="title-box">Cuenta de cobro</div>
+                    <div class="info-box">
+                        <div style="text-align:center;font-weight:bold;border-bottom:2px solid #000;padding-bottom:5px;margin-bottom:5px;">
+                            Cuenta de cobro
+                        </div>
+                        <div class="info-line"><span>N°</span><strong>${document.getElementById('invoiceNumber').value}</strong></div>
+                        <div class="info-line"><span>Fecha:</span><strong>${document.getElementById('invoiceDate').value}</strong></div>
+                        <div class="info-line"><span>Correo:</span><strong>${document.getElementById('email').value}</strong></div>
+                        <div class="info-line"><span>Fecha evento:</span><strong>${document.getElementById('eventDate').value}</strong></div>
+                        <div class="info-line"><span>Ciudad:</span><strong>${document.getElementById('city').value}</strong></div>
+                    </div>
+                </div>
+
+                <div class="client-grid">
+                    <div class="client-field full"><strong>NIT:</strong> ${document.getElementById('clientNit').value}</div>
+                    <div class="client-field"><strong>CELULAR:</strong> ${document.getElementById('clientPhone').value}</div>
+                    <div class="client-field"><strong>DIRECCION:</strong> ${document.getElementById('clientAddress').value}</div>
+                </div>
+
+                <div class="concept-box">
+                    <strong>Concepto:</strong> ${document.getElementById('concept').value}
+                </div>
+
+                <table class="invoice-table">
+                    <thead>
+                        <tr>
+                            <th>Ítem</th>
+                            <th>Precio</th>
+                            <th>Cantidad</th>
+                            <th>Descuento</th>
+                            <th>Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${itemsHTML}
+                        ${emptyRowsHTML}
+                    </tbody>
+                </table>
+
+                <div class="footer-grid">
+                    <div class="notes-box">
+                        <div style="margin-bottom:10px;">
+                            <strong>CUENTA DE AHORROS: ${document.getElementById('bankAccount').value}</strong>
+                        </div>
+                        <div style="margin-bottom:10px;">
+                            Caso de cancelación contrato, el dinero no se realiza devolución se entra a negociar otro pedido, y devolución de materiales.
+                        </div>
+                        <div>
+                            <strong>Nota:</strong> Daños a nuestro mobiliarios o perdidas del mismo el cliente se hace responsables
+                        </div>
+                    </div>
+                    <div class="totals-box">
+                        <div class="total-line"><span>Subtotal</span><span>${formatCurrency(totals.subtotal)}</span></div>
+                        <div class="total-line"><span>Transporte</span><span>${formatCurrency(totals.transport)}</span></div>
+                        <div class="total-line"><span>Recargo</span><span>${formatCurrency(totals.surcharge)}</span></div>
+                        <div class="total-line highlight"><span>Total:</span><span>${formatCurrency(totals.total)}</span></div>
+                        <div class="total-line"><span>ABONO:</span><span>${formatCurrency(totals.advance)}</span></div>
+                        <div class="total-line saldo"><span>SALDO</span><span>${formatCurrency(totals.balance)}</span></div>
+                    </div>
+                </div>
+
+                <div class="signature-grid">
+                    <div class="signature-box">
+                        ${signatureSrc ? `<img src="${signatureSrc}" alt="Firma" class="signature-img">` : ''}
+                        <div>${document.getElementById('fullName').value}</div>
+                        <div style="border-top:2px solid #000;margin-top:20px;padding-top:5px;">
+                            CC ${document.getElementById('idNumber').value} ELABORADO POR
+                        </div>
+                    </div>
+                    <div class="signature-box">
+                        <div style="border-top:2px solid #000;margin-top:20px;padding-top:5px;">
+                            ACEPTADA FIRMADO Y/O SELLO Y FECHA
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function downloadPDF() {
+            const loading = document.getElementById('loadingOverlay');
+            loading.classList.add('active');
+
+            const element = document.getElementById('invoicePreview');
+            const opt = {
+                margin: 10,
+                filename: `cuenta_cobro_${document.getElementById('invoiceNumber').value || 'documento'}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { 
+                    scale: 2,
+                    useCORS: true,
+                    logging: false
+                },
+                jsPDF: { 
+                    unit: 'mm', 
+                    format: 'a4', 
+                    orientation: 'portrait' 
+                }
+            };
+
+            html2pdf().set(opt).from(element).save().then(() => {
+                loading.classList.remove('active');
+            }).catch(err => {
+                console.error('Error generando PDF:', err);
+                loading.classList.remove('active');
+                alert('Error al generar el PDF. Por favor intenta nuevamente.');
+            });
+        }
+
+        // Initialize with one item
+        addItem();
+
+        // Pull to refresh simulation
+        let touchStartY = 0;
+        document.addEventListener('touchstart', (e) => {
+            touchStartY = e.touches[0].clientY;
+        });
+
+        document.addEventListener('touchmove', (e) => {
+            const touchY = e.touches[0].clientY;
+            const touchDiff = touchY - touchStartY;
+            if (touchDiff > 100 && window.scrollY === 0) {
+                // Pull to refresh detected
+            }
+        });
+    </script>
+</body>
+</html>
